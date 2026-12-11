@@ -1,0 +1,81 @@
+name: pages
+
+# app/web をそのまま GitHub Pages に配信する。
+# 経路データ (app/web/data/) はリポジトリにコミット済みのものを使う。
+# データを作り直したいときは hitachinaka-app ワークフローを手動実行して
+# 成果物を app/web/data/ に置き換え、コミットする。
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 公開を同時に走らせない（走っているデプロイは中断しない）
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r build/requirements.txt
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:ui
+      - run: python -m unittest build/test_build.py
+
+  # 公開するデータが本物で、中身が空でないことを確かめる
+  verify-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: check app/web/data
+        run: |
+          python - <<'EOF'
+          import json, os, sys
+          d = "app/web/data"
+          meta = json.load(open(f"{d}/graph.meta.json", encoding="utf-8"))
+          shelters = json.load(open(f"{d}/shelters.json", encoding="utf-8"))
+          size = os.path.getsize(f"{d}/graph.bin")
+          print("city:", meta["city"], "| builtAt:", meta["builtAt"], "| osmBase:", meta["osmBase"])
+          print("nodes:", meta["nodeCount"], "edges:", meta["edgeCount"], "shelters:", len(shelters))
+          print("graph.bin:", size, "bytes | hazard:", meta["hazardLayers"])
+          errs = []
+          if meta.get("demo"):              errs.append("demo データが公開対象になっている")
+          if meta["nodeCount"] < 10000:     errs.append(f"ノードが少なすぎる ({meta['nodeCount']})")
+          if meta["edgeCount"] < 10000:     errs.append(f"辺が少なすぎる ({meta['edgeCount']})")
+          if len(shelters) < 50:            errs.append(f"避難場所が少なすぎる ({len(shelters)})")
+          if size != meta["bytes"]:         errs.append("graph.bin のサイズがマニフェストと一致しない")
+          if not meta.get("osmBase"):       errs.append("osmBase (OSM の取得時刻) が記録されていない")
+          if errs:
+              print("\n".join("ERROR: " + e for e in errs)); sys.exit(1)
+          print("OK")
+          EOF
+
+  deploy:
+    needs: [test, verify-data]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        with: { enablement: true }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: app/web }
+      - id: deploy
+        uses: actions/deploy-pages@v4
