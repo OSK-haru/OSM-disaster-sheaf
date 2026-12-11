@@ -19,6 +19,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .status { margin: 0; color: var(--muted); font-size: 14px; min-height: 1.4em; text-align: center; }
 .admin-link { position: fixed; right: 16px; bottom: 14px; color: var(--faint); font-size: 13px; text-decoration: none; }
 .admin-link:hover, .admin-link:focus { color: var(--muted); }
+.credit { margin: 24px 0 0; color: var(--faint); font-size: 11px; line-height: 1.6; text-align: center; max-width: 34em; }
+.credit a { color: var(--muted); }
 
 /* Ask */
 #ask { max-width: 560px; margin: 0 auto; padding: 16px 16px 40px; }

@@ -2,3 +2,9 @@ node_modules/
 build/.cache/
 __pycache__/
 .venv/
+
+# 生成した経路データ（2.4MB）は履歴に積み上げない。
+# GitHub Releases の hitachinaka-data.zip で配布し、pages ワークフローが取得する。
+# 作り直すには: python build/build_data.py
+web/data/*
+!web/data/.gitkeep

@@ -262,9 +262,11 @@ def main():
         **{f"hz_{k}": v for k, v in hz.items()},
         "geomOff": geom_off, "geomX": np.array(gx, np.int32), "geomY": np.array(gy, np.int32),
     }
-    m = write_graph(args.out, meta, arrays)
-    (args.out / "shelters.json").write_text(json.dumps(out_shelters, ensure_ascii=False), encoding="utf-8")
-    log(f"done: {N} nodes, {E} edges, {m['bytes'] / 1e6:.1f} MB -> {args.out}")
+    shelters_json = json.dumps(out_shelters, ensure_ascii=False)
+    m = write_graph(args.out, meta, arrays, extra_hash=shelters_json.encode("utf-8"))
+    (args.out / "shelters.json").write_text(shelters_json, encoding="utf-8")
+    log(f"done: {N} nodes, {E} edges, {m['bytes'] / 1e6:.1f} MB, "
+        f"dataVersion={m['dataVersion']} -> {args.out}")
 
 
 if __name__ == "__main__":

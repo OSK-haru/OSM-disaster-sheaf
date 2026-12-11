@@ -40,6 +40,26 @@ python build/build_data.py
 
 `web/data/` に `graph.bin`、`graph.meta.json`、`shelters.json` ができます。取得したタイルは `build/.cache/` に保存され、2回目以降は再利用されます。
 
+`web/data/` は **Git で追跡していません**（2.4MBのバイナリが生成のたびに履歴へ積み上がるのを避けるため）。
+同じ入力なら出力はバイト単位で同じになるので、作り直しても中身が変わらなければ差分は出ません。
+
+#### 公開サイトのデータを更新する
+
+公開サイトは GitHub Releases の `data-latest` に置いた `hitachinaka-data.zip` を読みます。
+
+```
+cd app/web/data && zip -r ../../../hitachinaka-data.zip graph.bin graph.meta.json shelters.json
+gh release upload data-latest hitachinaka-data.zip --clobber
+```
+
+そのあと Actions から `pages` を実行すれば配信に反映されます。`pages` は公開前に
+テストとデータの検証（デモデータでないか、件数が妥当か、`dataVersion` があるか）を通します。
+
+利用者側の更新は自動です。`graph.meta.json` の `dataVersion` が内容ハッシュになっていて、
+画面は大きいデータを `?v=<dataVersion>` で読み、Service Worker はそれを恒久キャッシュとして扱います。
+データを入れ替えると次に開いた時点で新しいURLになるため、**キャッシュ名を手で上げる必要はなく、
+利用者が再読み込みする必要もありません**。版が変わらなければ2.4MBを取り直しません。
+
 - 市が公開している避難場所のCSVを使う場合: `python build/build_data.py --shelters-csv 避難場所.csv`
 - キャッシュだけで作り直す場合: `--offline`
 
@@ -96,12 +116,18 @@ node test/perf.mjs     # 速度（16万ノード）
 | 避難場所 | 国土地理院 指定緊急避難場所データ | 国土地理院コンテンツ利用規約 |
 | 背景地図 | 国土地理院 淡色地図 | 国土地理院コンテンツ利用規約 |
 | 地図表示 | Leaflet 1.9.4 | BSD-2-Clause |
+| このリポジトリのコード | — | MIT |
+
+生成した経路データ（`graph.bin`）は OpenStreetMap の**派生データベース**にあたるため、
+再配布するときは ODbL 1.0 と出典の明示が必要です。国土地理院・ハザードマップポータル由来の
+値（勾配・ハザード・避難場所）は出典と加工した旨の明示が必要です。
+条件と再配布時の義務は [`../LICENSES.md`](../LICENSES.md) にまとめています。
 
 生成日時と各データの取得日は `graph.meta.json` に記録し、行政向け画面の下部に表示します。
 
 ## 既知の制限
 
-- ハザードマップの凡例色は記憶に基づく値で、実データでの照合がまだです。照合できない色は「深さ不明」として扱います（`build/sources.py` の `WATER_LEGEND`）。
+- ハザードマップの凡例色（`build/sources.py` の `WATER_LEGEND`）は、ひたちなか市の実データでは全画素が凡例に一致しました（「深さ不明」の辺は0件）。ただし他地域や凡例改定での一致は保証されません。照合できない色は「深さ不明」として扱います。
 - 歩道の有無は OpenStreetMap のタグに依存します。タグがない道路は「歩道なし」と判定しません。
 - 行政向け分析は道路の交点を人口の代わりに使っています。人口メッシュは未導入です。
 - 勾配は5mメッシュの標高から求めた推定です。橋や短い区間は両端の差で計算します。

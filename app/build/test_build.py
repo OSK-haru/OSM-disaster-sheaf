@@ -69,6 +69,36 @@ class TileTests(unittest.TestCase):
 
 
 class WriterTests(unittest.TestCase):
+    @staticmethod
+    def _minimal(edge_len=89.5):
+        return {
+            "nodeX": np.array([0, 10000], np.int32), "nodeY": np.array([0, 0], np.int32),
+            "nodeInCity": np.array([1, 1], np.uint8),
+            "edgeU": np.array([0], np.uint32), "edgeV": np.array([1], np.uint32),
+            "edgeLen": np.array([edge_len], np.float32), "edgeGrade": np.array([12], np.uint8),
+            "edgeFlags": np.array([1], np.uint16), "edgeWay": np.array([7], np.uint32),
+            "hz_tsunami": np.array([3], np.uint8),
+            "geomOff": np.array([0, 0], np.uint32), "geomX": np.zeros(0, np.int32), "geomY": np.zeros(0, np.int32),
+        }
+
+    def test_data_version_tracks_content(self):
+        """dataVersion は中身だけで決まる。
+
+        画面と Service Worker はこの値を `?v=` に使って恒久キャッシュを切り替える
+        （app/web/sw.js）。同じなら2.4MBを取り直さず、変わればユーザーの操作なしに
+        新しいデータが行き渡る。この対応が崩れるとどちらかが壊れる。
+        """
+        meta = {"nodeCount": 2, "edgeCount": 1, "origin": [140.5, 36.4], "scale": 1e7}
+        with tempfile.TemporaryDirectory() as d:
+            same = write_graph(Path(d) / "a", meta, self._minimal())["dataVersion"]
+            again = write_graph(Path(d) / "b", meta, self._minimal())["dataVersion"]
+            graph_changed = write_graph(Path(d) / "c", meta, self._minimal(edge_len=90.5))["dataVersion"]
+            shelters_changed = write_graph(Path(d) / "e", meta, self._minimal(), extra_hash=b"[]")["dataVersion"]
+        self.assertEqual(same, again, "同じ内容なら同じ版（無駄な再ダウンロードを防ぐ）")
+        self.assertNotEqual(same, graph_changed, "graph.bin が変われば版も変わる")
+        self.assertNotEqual(same, shelters_changed, "shelters.json だけ変わっても版が変わる")
+        self.assertEqual(len(same), 12)
+
     def test_js_can_decode(self):
         app = Path(__file__).resolve().parent.parent
         with tempfile.TemporaryDirectory() as d:

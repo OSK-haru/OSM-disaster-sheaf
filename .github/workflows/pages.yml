@@ -1,9 +1,10 @@
 name: pages
 
-# app/web をそのまま GitHub Pages に配信する。
-# 経路データ (app/web/data/) はリポジトリにコミット済みのものを使う。
-# データを作り直したいときは hitachinaka-app ワークフローを手動実行して
-# 成果物を app/web/data/ に置き換え、コミットする。
+# app/web を GitHub Pages に配信する。
+#
+# 経路データ (app/web/data/) はリポジトリに入れていない。2.4MB のバイナリが生成の
+# たびに履歴へ積み上がるのを避けるため、GitHub Releases の `data-latest` に置き、
+# デプロイ時にここで取得する。データを更新する手順は app/README.md を参照。
 
 on:
   push:
@@ -37,12 +38,30 @@ jobs:
       - run: npm run test:ui
       - run: python -m unittest build/test_build.py
 
-  # 公開するデータが本物で、中身が空でないことを確かめる
-  verify-data:
+  deploy:
+    needs: test
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: check app/web/data
+
+      - name: 経路データを Releases (data-latest) から取得
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release download data-latest --repo "$GITHUB_REPOSITORY" \
+                 --pattern hitachinaka-data.zip --dir /tmp/data --clobber; then
+            echo "::error::Releases の data-latest から hitachinaka-data.zip を取得できませんでした。"
+            echo "::error::python app/build/build_data.py で生成し、data-latest に上げてください（app/README.md）。"
+            exit 1
+          fi
+          unzip -o /tmp/data/hitachinaka-data.zip -d app/web/data
+          ls -l app/web/data
+
+      # デモデータや壊れたデータがそのまま公開されるのを防ぐ
+      - name: 公開するデータを検証する
         run: |
           python - <<'EOF'
           import json, os, sys
@@ -50,31 +69,25 @@ jobs:
           meta = json.load(open(f"{d}/graph.meta.json", encoding="utf-8"))
           shelters = json.load(open(f"{d}/shelters.json", encoding="utf-8"))
           size = os.path.getsize(f"{d}/graph.bin")
-          print("city:", meta["city"], "| builtAt:", meta["builtAt"], "| osmBase:", meta["osmBase"])
+          print("city:", meta["city"], "| osmBase:", meta["osmBase"], "| dataVersion:", meta.get("dataVersion"))
           print("nodes:", meta["nodeCount"], "edges:", meta["edgeCount"], "shelters:", len(shelters))
           print("graph.bin:", size, "bytes | hazard:", meta["hazardLayers"])
           errs = []
-          if meta.get("demo"):              errs.append("demo データが公開対象になっている")
-          if meta["nodeCount"] < 10000:     errs.append(f"ノードが少なすぎる ({meta['nodeCount']})")
-          if meta["edgeCount"] < 10000:     errs.append(f"辺が少なすぎる ({meta['edgeCount']})")
-          if len(shelters) < 50:            errs.append(f"避難場所が少なすぎる ({len(shelters)})")
-          if size != meta["bytes"]:         errs.append("graph.bin のサイズがマニフェストと一致しない")
-          if not meta.get("osmBase"):       errs.append("osmBase (OSM の取得時刻) が記録されていない")
+          if meta.get("demo"):          errs.append("demo データが公開対象になっている")
+          if meta["nodeCount"] < 10000: errs.append(f"ノードが少なすぎる ({meta['nodeCount']})")
+          if meta["edgeCount"] < 10000: errs.append(f"辺が少なすぎる ({meta['edgeCount']})")
+          if len(shelters) < 50:        errs.append(f"避難場所が少なすぎる ({len(shelters)})")
+          if size != meta["bytes"]:     errs.append("graph.bin のサイズがマニフェストと一致しない")
+          if not meta.get("osmBase"):   errs.append("osmBase (OSM の取得時刻) が記録されていない")
+          # dataVersion がないと Service Worker がデータ更新を配れない（app/web/sw.js）
+          if not meta.get("dataVersion"):
+              errs.append("dataVersion がない。古い build_data.py で作られたデータの可能性がある")
           if errs:
               print("\n".join("ERROR: " + e for e in errs)); sys.exit(1)
           print("OK")
           EOF
 
-  deploy:
-    needs: [test, verify-data]
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-        with: { enablement: true }
       - uses: actions/upload-pages-artifact@v3
         with: { path: app/web }
       - id: deploy
