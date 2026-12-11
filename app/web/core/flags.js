@@ -19,8 +19,7 @@ export const FLAG = Object.freeze({
 
 // Hazard layers stored per edge as a class code (Uint8).
 // Water layers (flood, tsunami, takashio): 0 none, 1 <0.5m, 2 0.5-3m, 3 3-5m, 4 5-10m, 5 10-20m, 6 >=20m, 7 present/depth unknown
-// landslide: 0 none, 1 土砂災害警戒区域, 2 土砂災害特別警戒区域
+// landslide: 0 none, 1 warning area, 2 special warning area
 export const HAZARD_LAYERS = Object.freeze(['flood', 'tsunami', 'takashio', 'landslide']);
-export const WATER_DEPTH_LABEL = Object.freeze([
-  'なし', '0.5m未満', '0.5〜3m', '3〜5m', '5〜10m', '10〜20m', '20m以上', '深さ不明',
-]);
+// 深さ区分の表示名は web/i18n/ の depth.0 〜 depth.7。
+export const WATER_DEPTH_CLASSES = 8;

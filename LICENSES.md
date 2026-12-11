@@ -12,7 +12,10 @@
 
 | 対象 | ライセンス |
 |---|---|
-| このリポジトリで書いたソース（`app/web/core`, `app/web/ui`, `app/build`, `poc` など） | MIT（[LICENSE](LICENSE)） |
+| このリポジトリで書いたソース（`app/web/core`, `app/web/ui`, `app/web/i18n`, `app/build`, `poc` など） | MIT（[LICENSE](LICENSE)） |
+
+画面の訳文（`app/web/i18n/`）もこのリポジトリで書いたものなので MIT です。
+ただし避難場所の名称・住所は翻訳せず国土地理院のデータのまま表示しており、§3 の条件が及びます。
 
 ## 2. 同梱ライブラリ
 

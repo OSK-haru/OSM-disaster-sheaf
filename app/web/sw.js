@@ -25,6 +25,8 @@ const SHELL = [
   'ui/format.js', 'ui/evacuee.js', 'ui/admin.js', 'core/flags.js', 'core/graph.js', 'core/profiles.js',
   'core/heap.js', 'core/cost.js', 'core/route.js', 'core/audit.js', 'core/directions.js',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
+  // 辞書も入れる。オフラインでも言語を切り替えられるようにするため。
+  'i18n/index.js', 'i18n/ja.js', 'i18n/en.js', 'i18n/zh.js', 'i18n/ko.js', 'i18n/th.js',
 ];
 
 const VERSIONED = /\/data(-demo)?\/(graph\.bin|shelters\.json)$/;

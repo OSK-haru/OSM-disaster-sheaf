@@ -1,31 +1,39 @@
 // Text formatting shared by the evacuee and admin screens.
-import { WATER_DEPTH_LABEL } from '../core/flags.js';
+// 表示名はすべて web/i18n/ の辞書から引く（core 側には言語依存の文字列を置かない）。
 import { DISASTERS } from '../core/profiles.js';
+import { t } from '../i18n/index.js';
 
 export const minutes = (s) => Math.max(1, Math.round(s / 60));
-export const metres = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m / 10) * 10}m`);
+export const metres = (m) => (m >= 1000
+  ? t('unit.km', { n: (m / 1000).toFixed(1) })
+  : t('unit.m', { n: Math.round(m / 10) * 10 }));
 export const pct = (g) => `${(g * 100).toFixed(0)}%`;
 
-const LAYER_LABEL = { flood: '洪水浸水想定区域', tsunami: '津波浸水想定区域', takashio: '高潮浸水想定区域', landslide: '土砂災害警戒区域' };
+export const profileLabel = (id) => t(`profile.${id}`);
+export const disasterLabel = (id) => t(`disaster.${id}`);
+export const disasterNote = (id) => t(`disaster.${id}.note`);
+export const reasonLabel = (code) => (code ? t(`reason.${code}`) : '');
 
 export function hazardText(layer, cls) {
-  if (layer === 'landslide') return cls >= 2 ? '土砂災害特別警戒区域' : '土砂災害警戒区域';
-  return `${LAYER_LABEL[layer]}（${WATER_DEPTH_LABEL[cls] || ''}）`;
+  if (layer === 'landslide') return t(cls >= 2 ? 'hazard.landslideSpecial' : 'hazard.landslideWarn');
+  return t('hazard.water', { layer: t(`layer.${layer}`), depth: t(`depth.${cls}`) });
 }
 
 /** Warnings for one route, most important first. */
 export function warningLines(w, profile) {
   const out = [];
   for (const [layer, h] of Object.entries(w.hazard)) {
-    out.push(`${hazardText(layer, h.maxClass)}を約${metres(h.length)}通ります`);
+    out.push(t('warn.hazard', { hazard: hazardText(layer, h.maxClass), dist: metres(h.length) }));
   }
-  if (w.stairs > 0) out.push(profile === 'wheelchair' ? `階段が${w.stairs}か所あります。通れる経路が見つかりませんでした` : `階段が${w.stairs}か所あります`);
-  if (w.reasons.slope) out.push(`急な坂（最大${pct(w.maxGrade)}）を約${metres(w.reasons.slope)}通ります`);
-  if (w.reasons.no_sidewalk) out.push(`歩道のない幹線道路を約${metres(w.reasons.no_sidewalk)}通ります`);
-  if (w.reasons.unpaved) out.push(`未舗装の道を約${metres(w.reasons.unpaved)}通ります`);
-  if (w.reasons.narrow) out.push(`狭い通路を約${metres(w.reasons.narrow)}通ります`);
-  if (w.reasons.wheelchair_no) out.push('車椅子通行不可と記録された区間があります');
-  if (w.crossings > 0 && profile !== 'none') out.push(`信号のない横断が${w.crossings}か所あります`);
+  if (w.stairs > 0) {
+    out.push(t(profile === 'wheelchair' ? 'warn.stairsWheelchair' : 'warn.stairs', { n: w.stairs }));
+  }
+  if (w.reasons.slope) out.push(t('warn.slope', { pct: pct(w.maxGrade), dist: metres(w.reasons.slope) }));
+  if (w.reasons.no_sidewalk) out.push(t('warn.noSidewalk', { dist: metres(w.reasons.no_sidewalk) }));
+  if (w.reasons.unpaved) out.push(t('warn.unpaved', { dist: metres(w.reasons.unpaved) }));
+  if (w.reasons.narrow) out.push(t('warn.narrow', { dist: metres(w.reasons.narrow) }));
+  if (w.reasons.wheelchair_no) out.push(t('warn.wheelchairNo'));
+  if (w.crossings > 0 && profile !== 'none') out.push(t('warn.crossings', { n: w.crossings }));
   return out;
 }
 

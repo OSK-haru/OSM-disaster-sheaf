@@ -4,7 +4,8 @@ import { findRoutes } from '../core/route.js';
 import { getCosts } from '../core/cost.js';
 import { directions } from '../core/directions.js';
 import { createMap, ll, dotIcon, labelIcon } from './map.js';
-import { minutes, metres, warningLines } from './format.js';
+import { minutes, metres, warningLines, profileLabel, disasterLabel, disasterNote } from './format.js';
+import { t } from '../i18n/index.js';
 
 const $ = (id) => document.getElementById(id);
 const state = {
@@ -15,21 +16,21 @@ const state = {
 export function initAsk(dataReady, show) {
   renderChoices($('disaster-choices'), DISASTERS, () => state.disaster, (k) => {
     state.disaster = k; localStorage.setItem('disaster', k); warm(dataReady); updateAsk();
-  });
+  }, disasterLabel);
   renderChoices($('profile-choices'), PROFILES, () => state.profile, (k) => {
     state.profile = k; localStorage.setItem('profile', k); warm(dataReady); updateAsk();
-  });
+  }, profileLabel);
   updateAsk();
   $('go-here').addEventListener('click', () => fromHere(dataReady, show));
   $('go-pick').addEventListener('click', () => pickOnMap(dataReady, show));
   $('pick-cancel').addEventListener('click', () => { stopPick(); show('ask'); });
 }
 
-function renderChoices(el, table, get, set) {
+function renderChoices(el, table, get, set, label) {
   el.innerHTML = '';
-  for (const [k, v] of Object.entries(table)) {
+  for (const k of Object.keys(table)) {
     const b = document.createElement('button');
-    b.className = 'choice'; b.type = 'button'; b.textContent = v.label; b.dataset.key = k;
+    b.className = 'choice'; b.type = 'button'; b.textContent = label(k); b.dataset.key = k;
     b.addEventListener('click', () => { set(k); for (const c of el.children) c.setAttribute('aria-pressed', String(c.dataset.key === get())); });
     b.setAttribute('aria-pressed', String(k === get()));
     el.appendChild(b);
@@ -40,7 +41,7 @@ function updateAsk() {
   const ready = !!state.disaster;
   $('go-here').disabled = !ready;
   $('go-pick').disabled = !ready;
-  $('disaster-note').textContent = state.disaster ? DISASTERS[state.disaster].note : '災害の種類を選んでください';
+  $('disaster-note').textContent = state.disaster ? disasterNote(state.disaster) : t('ask.pickDisaster');
 }
 
 // Precompute edge costs for the chosen pair while the person is still on this screen.
@@ -52,9 +53,9 @@ function warm(dataReady) {
 
 function fromHere(dataReady, show) {
   $('ask-error').textContent = '';
-  if (!navigator.geolocation) { $('ask-error').textContent = 'この端末では現在地を取得できません。地図で地点を選んでください。'; return; }
+  if (!navigator.geolocation) { $('ask-error').textContent = t('ask.noGeo'); return; }
   $('go-here').disabled = true;
-  $('go-here').textContent = '現在地を確認中…';
+  $('go-here').textContent = t('ask.locating');
   navigator.geolocation.getCurrentPosition(
     async (pos) => {
       resetHereButton();
@@ -63,13 +64,13 @@ function fromHere(dataReady, show) {
     (err) => {
       resetHereButton();
       $('ask-error').textContent = err.code === 1
-        ? '位置情報の利用が許可されていません。地図で地点を選んでください。'
-        : '現在地を取得できませんでした。地図で地点を選んでください。';
+        ? t('ask.geoDenied')
+        : t('ask.geoFailed');
     },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
   );
 }
-function resetHereButton() { $('go-here').disabled = false; $('go-here').textContent = '現在地から探す'; }
+function resetHereButton() { $('go-here').disabled = false; $('go-here').textContent = t('ask.here'); }
 
 let map = null, layer = null, picking = false, current = null;
 
@@ -89,7 +90,7 @@ async function pickOnMap(dataReady, show) {
   await ensureMap(dataReady);
   picking = true;
   $('pick-banner').hidden = false;
-  $('sheet').innerHTML = '<p class="fine">出発地点を地図で選ぶと、すぐに経路を表示します。</p>';
+  $('sheet').innerHTML = `<p class="fine">${t('pick.hint')}</p>`;
 }
 function stopPick() { picking = false; $('pick-banner').hidden = true; }
 
@@ -108,15 +109,11 @@ export async function routeFrom(dataReady, show, lon, lat, accuracy) {
 function render() {
   const { res, idx, lon, lat, accuracy, ms } = current;
   layer.clearLayers();
-  L.marker([lat, lon], { icon: dotIcon(), title: '出発地点' }).addTo(layer);
+  L.marker([lat, lon], { icon: dotIcon(), title: t('pick.origin') }).addTo(layer);
   const sheet = $('sheet');
   if (res.error) {
-    const msg = {
-      off_network: 'この地点の近くに経路データがありません。ひたちなか市内の道路の近くを選んでください。',
-      no_shelters: 'この災害に指定された避難場所のデータがありません。',
-      unreachable: 'この地点から避難場所までつながる道が見つかりませんでした。',
-    }[res.error];
-    sheet.innerHTML = `<h2>経路が見つかりません</h2><p>${msg}</p>${againButtons()}`;
+    sheet.innerHTML = `<h2>${t('result.notFound')}</h2><p></p>${againButtons()}`;
+    sheet.querySelector('p').textContent = t(`error.${res.error}`);
     bindAgain();
     map.setView([lat, lon], 16);
     return;
@@ -132,27 +129,29 @@ function render() {
   const steps = directions(r.coords);
   sheet.innerHTML = `
     <h2></h2>
-    <p class="headline">徒歩 約<b>${minutes(r.seconds)}</b>分・${metres(r.length)}</p>
-    <p class="fine">${DISASTERS[state.disaster].label}／${prof.label}　所要時間は歩く速さ毎秒${prof.speed}mでの目安です。</p>
-    ${warns.length ? `<ul class="warn">${warns.map((w) => `<li></li>`).join('')}</ul>` : '<p>経路上で特に注意する区間は見つかりませんでした。</p>'}
-    ${res.routes.length > 1 ? `<div class="row" role="group" aria-label="避難場所の候補">${res.routes.map((x, i) =>
-      `<button type="button" data-i="${i}" aria-pressed="${i === idx}">${i === 0 ? 'おすすめ' : `候補${i + 1}`}・約${minutes(x.seconds)}分</button>`).join('')}</div>` : ''}
-    <details><summary>道順を文字で見る</summary><ol class="steps">${steps.map(() => '<li></li>').join('')}</ol></details>
+    <p class="headline">${t('result.headline', { min: minutes(r.seconds), dist: metres(r.length) })}</p>
+    <p class="fine">${t('result.fine', { disaster: disasterLabel(state.disaster), profile: profileLabel(state.profile), speed: prof.speed })}</p>
+    ${warns.length ? `<ul class="warn">${warns.map(() => '<li></li>').join('')}</ul>` : `<p>${t('result.noWarnings')}</p>`}
+    ${res.routes.length > 1 ? `<div class="row" role="group" aria-label="${t('result.candidates')}">${res.routes.map((x, i) =>
+      `<button type="button" data-i="${i}" aria-pressed="${i === idx}">${t('result.candidateLabel', {
+        label: i === 0 ? t('result.recommended') : t('result.candidate', { n: i + 1 }), min: minutes(x.seconds),
+      })}</button>`).join('')}</div>` : ''}
+    <details><summary>${t('result.steps')}</summary><ol class="steps">${steps.map(() => '<li></li>').join('')}</ol></details>
     ${againButtons()}
-    <p class="fine">地図やハザードマップのデータは古い場合があります。通れない場所があれば別の道を選び、市や消防の指示を優先してください。
-    ${accuracy ? `現在地の誤差 約${Math.round(accuracy)}m。` : ''}計算 ${ms.toFixed(0)}ミリ秒。</p>`;
+    <p class="fine">${t('result.disclaimer')}
+    ${accuracy ? t('result.accuracy', { m: Math.round(accuracy) }) : ''}${t('result.calcTime', { ms: ms.toFixed(0) })}</p>`;
   // Text from data (names, warnings) is set with textContent, never as HTML.
   sheet.querySelector('h2').textContent = r.shelter.name;
   sheet.querySelectorAll('.warn li').forEach((li, i) => { li.textContent = warns[i]; });
   sheet.querySelectorAll('ol.steps li').forEach((li, i) => {
-    li.textContent = steps[i].metres ? `${steps[i].text}（${metres(steps[i].metres)}）` : steps[i].text;
+    li.textContent = steps[i].metres ? t('result.stepWithDist', { text: steps[i].text, dist: metres(steps[i].metres) }) : steps[i].text;
   });
   sheet.querySelectorAll('.row button[data-i]').forEach((b) => b.addEventListener('click', () => { current.idx = +b.dataset.i; render(); }));
   bindAgain();
 }
 
 function againButtons() {
-  return '<div class="row"><button type="button" data-again="pick">別の地点から</button><button type="button" data-again="ask">条件を変える</button></div>';
+  return `<div class="row"><button type="button" data-again="pick">${t('result.againPick')}</button><button type="button" data-again="ask">${t('result.againAsk')}</button></div>`;
 }
 function bindAgain() {
   const sheet = $('sheet');

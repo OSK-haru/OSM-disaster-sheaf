@@ -7,7 +7,9 @@ import path from 'node:path';
 
 const web = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
 const html = readFileSync(path.join(web, 'index.html'), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
-const dom = new JSDOM(html, { url: 'http://localhost/?demo=1', pretendToBeVisual: true });
+// lang=ja で固定する。指定しないと jsdom の navigator.language (en-US) が効いて
+// 下の日本語の期待値と食い違う。言語ごとの網羅は test/i18n.test.js が見る。
+const dom = new JSDOM(html, { url: 'http://localhost/?demo=1&lang=ja', pretendToBeVisual: true });
 const { window } = dom;
 const drawn = { polylines: 0, markers: 0, rects: 0 };
 let clickHandler = {};
@@ -26,7 +28,8 @@ window.L = {
   divIcon: () => ({}), latLngBounds: () => ({ pad: () => ({}) }),
 };
 window.fetch = async (u) => {
-  const p = path.join(web, String(u));
+  // 本番は data/graph.bin?v=<hash> で読むので、クエリを落としてから探す
+  const p = path.join(web, String(u).split('?')[0]);
   const buf = readFileSync(p);
   return { ok: true, status: 200, json: async () => JSON.parse(buf.toString('utf8')),
     arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };

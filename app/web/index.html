@@ -13,36 +13,38 @@
 <link rel="stylesheet" href="ui/style.css">
 </head>
 <body>
-<div id="demo-banner" hidden>デモ用の架空データです。実際の避難には使えません。</div>
+<div id="demo-banner" data-i18n="app.demoBanner" hidden>デモ用の架空データです。実際の避難には使えません。</div>
+
+<!-- 言語切替。どの画面からでも押せるよう固定表示にする。 -->
+<div id="lang-box">
+  <label for="lang" id="lang-label" data-i18n="lang.label">言語</label>
+  <select id="lang"></select>
+</div>
 
 <!-- ホーム -->
 <section id="home" class="screen">
-  <p class="city">ひたちなか市</p>
-  <button id="start" class="big">経路を探す</button>
-  <p id="data-status" class="status" role="status" aria-live="polite">データを読み込んでいます</p>
-  <a id="to-admin" class="admin-link" href="#admin">行政向け</a>
-  <p class="credit">
-    経路データ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>（ODbL 1.0）／
-    標高・ハザード・避難場所・背景地図: <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>・<a href="https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/opendata.html" target="_blank" rel="noopener">重ねるハザードマップ</a>を加工して作成<br>
-    自治体の公式な避難情報ではありません。<a href="https://github.com/OSK-haru/OSM-disaster-sheaf/blob/main/LICENSES.md" target="_blank" rel="noopener">出典とライセンス</a>
-  </p>
+  <p class="city" data-i18n="app.city">ひたちなか市</p>
+  <button id="start" class="big" data-i18n="app.start">経路を探す</button>
+  <p id="data-status" class="status" role="status" aria-live="polite" data-i18n="app.loading">データを読み込んでいます</p>
+  <a id="to-admin" class="admin-link" href="#admin" data-i18n="app.toAdmin">行政向け</a>
+  <p class="credit" id="credit"></p>
 </section>
 
 <!-- 条件の入力 -->
 <section id="ask" class="screen" hidden>
-  <button class="back" data-go="home" aria-label="戻る">←</button>
+  <button class="back" data-go="home" data-i18n-aria-label="app.back" aria-label="戻る">←</button>
   <fieldset>
-    <legend>どんな災害ですか</legend>
+    <legend data-i18n="ask.disasterLegend">どんな災害ですか</legend>
     <div class="choices" id="disaster-choices"></div>
     <p id="disaster-note" class="note"></p>
   </fieldset>
   <fieldset>
-    <legend>避難するときの配慮</legend>
+    <legend data-i18n="ask.profileLegend">避難するときの配慮</legend>
     <div class="choices" id="profile-choices"></div>
   </fieldset>
   <div class="actions">
-    <button id="go-here" class="big">現在地から探す</button>
-    <button id="go-pick" class="outline">地図で地点を選ぶ（事前に調べる）</button>
+    <button id="go-here" class="big" data-i18n="ask.here">現在地から探す</button>
+    <button id="go-pick" class="outline" data-i18n="ask.pickOnMap">地図で地点を選ぶ（事前に調べる）</button>
   </div>
   <p id="ask-error" class="error" role="alert"></p>
 </section>
@@ -50,7 +52,7 @@
 <!-- 地図（結果・地点選択） -->
 <section id="result" class="screen" hidden>
   <div id="map"></div>
-  <div id="pick-banner" hidden>地図をタップして出発地点を選んでください <button id="pick-cancel" class="link">やめる</button></div>
+  <div id="pick-banner" hidden><span data-i18n="pick.banner">地図をタップして出発地点を選んでください</span> <button id="pick-cancel" class="link" data-i18n="pick.cancel">やめる</button></div>
   <div id="sheet" aria-live="polite"></div>
 </section>
 
@@ -58,23 +60,23 @@
 <section id="admin" class="screen" hidden>
   <aside id="admin-panel">
     <div class="admin-head">
-      <button class="back" data-go="home" aria-label="戻る">←</button>
-      <h1>行政向け 避難困難箇所の分析</h1>
+      <button class="back" data-go="home" data-i18n-aria-label="app.back" aria-label="戻る">←</button>
+      <h1 data-i18n="admin.title">行政向け 避難困難箇所の分析</h1>
     </div>
-    <p class="caution">確認と支援のための参考情報です。地図・勾配・ハザードのデータは古い場合や誤りがある場合があります。結果は必ず現地で確認してください。</p>
-    <label>災害 <select id="a-disaster"></select></label>
-    <label>配慮 <select id="a-profile"></select></label>
-    <label class="check"><input type="checkbox" id="a-view"> 表示している範囲だけ分析する</label>
-    <button id="a-run" class="primary">分析する</button>
+    <p class="caution" data-i18n="admin.caution">確認と支援のための参考情報です。地図・勾配・ハザードのデータは古い場合や誤りがある場合があります。結果は必ず現地で確認してください。</p>
+    <label><span data-i18n="admin.disaster">災害</span> <select id="a-disaster"></select></label>
+    <label><span data-i18n="admin.profile">配慮</span> <select id="a-profile"></select></label>
+    <label class="check"><input type="checkbox" id="a-view"> <span data-i18n="admin.viewOnly">表示している範囲だけ分析する</span></label>
+    <button id="a-run" class="primary" data-i18n="admin.run">分析する</button>
     <div id="a-summary" aria-live="polite"></div>
     <div id="a-critical"></div>
     <div id="a-shelters"></div>
     <hr>
-    <button id="a-points" class="outline">地点を指定して比較する</button>
+    <button id="a-points" class="outline" data-i18n="admin.points">地点を指定して比較する</button>
     <div id="a-point-table"></div>
     <hr>
-    <button id="a-export" class="outline" disabled>結果をGeoJSONで保存</button>
-    <details class="sources"><summary>データの出典と日付</summary><div id="a-sources"></div></details>
+    <button id="a-export" class="outline" disabled data-i18n="admin.export">結果をGeoJSONで保存</button>
+    <details class="sources"><summary data-i18n="admin.sources">データの出典と日付</summary><div id="a-sources"></div></details>
   </aside>
   <div id="admin-map"></div>
 </section>

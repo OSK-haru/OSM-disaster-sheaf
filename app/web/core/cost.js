@@ -62,18 +62,9 @@ export function getCosts(g, profileId, disasterId) {
   return c;
 }
 
-// Labels used in warnings and in the city audit.
-export const REASON_LABEL = Object.freeze({
-  stairs: '階段',
-  slope: '急な坂',
-  unpaved: '未舗装',
-  no_sidewalk: '歩道のない幹線道路',
-  tactile: '点字ブロック',
-  narrow: '狭い通路',
-  wheelchair_no: '車椅子通行不可の表示',
-  hazard: '災害想定区域',
-  crossing: '信号のない横断',
-});
+// 警告と行政向け分析で使う理由コード。表示名は web/i18n/ の reason.<code>。
+export const REASONS = Object.freeze(['stairs', 'slope', 'unpaved', 'no_sidewalk', 'tactile',
+                                      'narrow', 'wheelchair_no', 'hazard', 'crossing']);
 
 /** The factor that adds the most cost to edge e (for explanations), or null. */
 export function mainReason(detail) {
