@@ -1,0 +1,9 @@
+{
+  "name": "避難経路 ひたちなか市",
+  "short_name": "避難経路",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "lang": "ja"
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>避難経路 ひたちなか市</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="vendor/leaflet/leaflet.js" as="script">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="ui/style.css">
+</head>
+<body>
+<div id="demo-banner" hidden>デモ用の架空データです。実際の避難には使えません。</div>
+
+<!-- ホーム -->
+<section id="home" class="screen">
+  <p class="city">ひたちなか市</p>
+  <button id="start" class="big">経路を探す</button>
+  <p id="data-status" class="status" role="status" aria-live="polite">データを読み込んでいます</p>
+  <a id="to-admin" class="admin-link" href="#admin">行政向け</a>
+</section>
+
+<!-- 条件の入力 -->
+<section id="ask" class="screen" hidden>
+  <button class="back" data-go="home" aria-label="戻る">←</button>
+  <fieldset>
+    <legend>どんな災害ですか</legend>
+    <div class="choices" id="disaster-choices"></div>
+    <p id="disaster-note" class="note"></p>
+  </fieldset>
+  <fieldset>
+    <legend>避難するときの配慮</legend>
+    <div class="choices" id="profile-choices"></div>
+  </fieldset>
+  <div class="actions">
+    <button id="go-here" class="big">現在地から探す</button>
+    <button id="go-pick" class="outline">地図で地点を選ぶ（事前に調べる）</button>
+  </div>
+  <p id="ask-error" class="error" role="alert"></p>
+</section>
+
+<!-- 地図（結果・地点選択） -->
+<section id="result" class="screen" hidden>
+  <div id="map"></div>
+  <div id="pick-banner" hidden>地図をタップして出発地点を選んでください <button id="pick-cancel" class="link">やめる</button></div>
+  <div id="sheet" aria-live="polite"></div>
+</section>
+
+<!-- 行政向け -->
+<section id="admin" class="screen" hidden>
+  <aside id="admin-panel">
+    <div class="admin-head">
+      <button class="back" data-go="home" aria-label="戻る">←</button>
+      <h1>行政向け 避難困難箇所の分析</h1>
+    </div>
+    <p class="caution">確認と支援のための参考情報です。地図・勾配・ハザードのデータは古い場合や誤りがある場合があります。結果は必ず現地で確認してください。</p>
+    <label>災害 <select id="a-disaster"></select></label>
+    <label>配慮 <select id="a-profile"></select></label>
+    <label class="check"><input type="checkbox" id="a-view"> 表示している範囲だけ分析する</label>
+    <button id="a-run" class="primary">分析する</button>
+    <div id="a-summary" aria-live="polite"></div>
+    <div id="a-critical"></div>
+    <div id="a-shelters"></div>
+    <hr>
+    <button id="a-points" class="outline">地点を指定して比較する</button>
+    <div id="a-point-table"></div>
+    <hr>
+    <button id="a-export" class="outline" disabled>結果をGeoJSONで保存</button>
+    <details class="sources"><summary>データの出典と日付</summary><div id="a-sources"></div></details>
+  </aside>
+  <div id="admin-map"></div>
+</section>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script type="module" src="ui/app.js"></script>
+</body>
+</html>

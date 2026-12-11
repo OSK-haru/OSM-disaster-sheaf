@@ -1,0 +1,85 @@
+// UI smoke test without a browser: runs the real UI modules in jsdom with a stub Leaflet and
+// the demo data. Checks both flows end to end. Run: npm run test:ui  (needs `npm install`)
+import { JSDOM } from 'jsdom';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+
+const web = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
+const html = readFileSync(path.join(web, 'index.html'), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
+const dom = new JSDOM(html, { url: 'http://localhost/?demo=1', pretendToBeVisual: true });
+const { window } = dom;
+const drawn = { polylines: 0, markers: 0, rects: 0 };
+let clickHandler = {};
+function layerish() { return { addTo() { return this; }, bindTooltip() { return this; }, clearLayers() {} }; }
+const mapObj = (key) => ({
+  fitBounds() {}, setView() {}, invalidateSize() {}, getBounds: () => ({ getWest: () => 0, getSouth: () => 0, getEast: () => 999, getNorth: () => 999 }),
+  on(ev, fn) { clickHandler[key] = fn; },
+});
+let mapCount = 0;
+window.L = {
+  map: () => mapObj(mapCount++ === 0 ? 'first' : 'second'),
+  tileLayer: () => layerish(), geoJSON: () => layerish(), layerGroup: () => layerish(),
+  marker: () => { drawn.markers++; return layerish(); },
+  polyline: () => { drawn.polylines++; return layerish(); },
+  rectangle: () => { drawn.rects++; return layerish(); },
+  divIcon: () => ({}), latLngBounds: () => ({ pad: () => ({}) }),
+};
+window.fetch = async (u) => {
+  const p = path.join(web, String(u));
+  const buf = readFileSync(p);
+  return { ok: true, status: 200, json: async () => JSON.parse(buf.toString('utf8')),
+    arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
+};
+window.requestIdleCallback = (f) => setTimeout(f, 0);
+window.requestAnimationFrame = (f) => setTimeout(f, 0);
+window.scrollTo = () => {};
+for (const k of ['window', 'document', 'location', 'history', 'localStorage', 'navigator', 'requestAnimationFrame', 'requestIdleCallback', 'L', 'fetch', 'Option', 'Blob', 'URL']) {
+  try { globalThis[k] = window[k]; } catch { /* read-only in node */ }
+}
+globalThis.fetch = window.fetch;
+const $ = (id) => window.document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fail = (m) => { console.error('FAIL', m); process.exit(1); };
+
+await import(pathToFileURL(path.join(web, 'ui', 'app.js')).href);
+await sleep(300);
+if (!$('data-status').textContent.includes('準備完了')) fail('data not ready: ' + $('data-status').textContent);
+if ($('home').hidden) fail('home not shown');
+if ($('demo-banner').hidden) fail('demo banner hidden');
+
+$('start').click(); window.dispatchEvent(new window.HashChangeEvent('hashchange')); await sleep(20);
+if ($('ask').hidden) fail('ask not shown');
+if (!$('go-here').disabled && !window.localStorage.getItem('disaster')) fail('route buttons enabled before choosing a disaster');
+$('disaster-choices').querySelector('[data-key="tsunami"]').click();
+$('profile-choices').querySelector('[data-key="wheelchair"]').click();
+if ($('go-here').disabled) fail('route button still disabled');
+
+$('go-pick').click(); await sleep(50);
+if ($('result').hidden || $('pick-banner').hidden) fail('pick mode not shown');
+const meta = JSON.parse(readFileSync(path.join(web, 'data-demo', 'graph.meta.json')));
+const [w, s, e, n] = meta.bbox;
+// A point in the east (tsunami zone), below the scarp: a wheelchair must avoid the stairs.
+clickHandler.first({ latlng: { lng: w + (e - w) * 0.8, lat: s + (n - s) * 0.5 } });
+await sleep(50);
+const sheet = $('sheet').textContent;
+if (!/約\d+分/.test(sheet)) fail('no route summary: ' + sheet.slice(0, 200));
+if (!window.location.hash.startsWith('#route=')) fail('route not bookmarkable');
+console.log('evacuee OK:', $('sheet').querySelector('h2').textContent, '|', $('sheet').querySelector('.headline').textContent.trim());
+console.log('  warnings:', [...$('sheet').querySelectorAll('.warn li')].map((l) => l.textContent).join(' / ') || 'none');
+
+window.location.hash = '#admin'; window.dispatchEvent(new window.HashChangeEvent('hashchange')); await sleep(100);
+if ($('admin').hidden) fail('admin not shown');
+$('a-disaster').value = 'tsunami'; $('a-profile').value = 'wheelchair';
+$('a-run').click(); await sleep(200);
+if (!$('a-summary').textContent.includes('地点')) fail('no audit summary');
+const crit = [...$('a-critical').querySelectorAll('li')].map((l) => l.textContent);
+if (!crit.length) fail('no critical structures');
+console.log('admin OK:', crit.slice(0, 3).join(' / '));
+$('a-points').click();
+clickHandler.second({ latlng: { lng: w + (e - w) * 0.8, lat: s + (n - s) * 0.5 } });
+await sleep(50);
+const rows = $('a-point-table').querySelectorAll('tbody tr').length;
+if (rows !== 5) fail(`expected 5 profile rows, got ${rows}`);
+console.log('points OK:', rows, 'rows; drawn', JSON.stringify(drawn));
+process.exit(0);

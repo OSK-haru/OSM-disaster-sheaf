@@ -1,0 +1,4 @@
+node_modules/
+build/.cache/
+__pycache__/
+.venv/

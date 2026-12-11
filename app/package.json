@@ -1,0 +1,16 @@
+{
+  "name": "disaster-sheaf-hitachinaka",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ひたちなか市 避難経路アプリ（障害種別・災害種に応じた避難コスト最小経路）",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "serve": "python3 -m http.server 8080 --directory web",
+    "test:ui": "node test/ui-smoke.mjs"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}
