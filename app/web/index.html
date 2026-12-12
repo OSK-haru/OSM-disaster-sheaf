@@ -37,6 +37,11 @@
     <legend data-i18n="ask.disasterLegend">どんな災害ですか</legend>
     <div class="choices" id="disaster-choices"></div>
     <p id="disaster-note" class="note"></p>
+    <!-- 早めの避難: 浸水想定区域を避けずに最短で行く。洪水のときだけ表示する（core/profiles.js の early） -->
+    <div id="early-box" class="early" hidden>
+      <label><input type="checkbox" id="early"> <span data-i18n="ask.early">水が来る前に出発する（浸水想定区域を避けずに最短で行く）</span></label>
+      <p class="note" data-i18n="ask.earlyHelp"></p>
+    </div>
   </fieldset>
   <fieldset>
     <legend data-i18n="ask.profileLegend">避難するときの配慮</legend>

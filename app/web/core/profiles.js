@@ -82,13 +82,16 @@ export const PROFILES = Object.freeze({
 // （キーは disaster.<id> と disaster.<id>.note）。
 //   shelterKey: which designation of 指定緊急避難場所 counts as a destination
 //   layers: hazard layers applied as penalties, with their class -> multiplier table
+//   early: offers "leave before the water comes" routing, which ignores the hazard penalties.
+//          Only for river floods, which give hours of warning between heavy rain and overflow.
+//          Not for tsunami (minutes), landslide (no warning) or takashio (no data in Ibaraki).
 const WATER = [1, 3, 8, 20, 40, 60, 80, 8];
 const TSUNAMI = [1, 5, 15, 30, 50, 70, 90, 15];
 export const DISASTERS = Object.freeze({
   tsunami: { shelterKey: 'tsunami',
     layers: { tsunami: TSUNAMI },
   },
-  flood: { shelterKey: 'flood',
+  flood: { shelterKey: 'flood', early: true,
     layers: { flood: WATER },
   },
   takashio: { shelterKey: 'takashio',

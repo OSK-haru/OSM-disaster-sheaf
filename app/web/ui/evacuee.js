@@ -1,6 +1,6 @@
 // Evacuee flow: choose disaster and needs, then show the lowest-cost route from here.
 import { PROFILES, DISASTERS } from '../core/profiles.js';
-import { findRoutes } from '../core/route.js';
+import { findRoutes, allowsEarly } from '../core/route.js';
 import { getCosts } from '../core/cost.js';
 import { directions } from '../core/directions.js';
 import { createMap, ll, dotIcon, labelIcon } from './map.js';
@@ -11,7 +11,10 @@ const $ = (id) => document.getElementById(id);
 const state = {
   disaster: localStorage.getItem('disaster') || null,
   profile: localStorage.getItem('profile') || 'none',
+  early: localStorage.getItem('early') === '1', // leave before the water comes (flood only)
 };
+// The early option only counts for disasters that offer it.
+const earlyOn = () => state.early && allowsEarly(state.disaster);
 
 export function initAsk(dataReady, show) {
   renderChoices($('disaster-choices'), DISASTERS, () => state.disaster, (k) => {
@@ -20,6 +23,10 @@ export function initAsk(dataReady, show) {
   renderChoices($('profile-choices'), PROFILES, () => state.profile, (k) => {
     state.profile = k; localStorage.setItem('profile', k); warm(dataReady); updateAsk();
   }, profileLabel);
+  $('early').checked = state.early;
+  $('early').addEventListener('change', (e) => {
+    state.early = e.target.checked; localStorage.setItem('early', state.early ? '1' : '0'); warm(dataReady);
+  });
   updateAsk();
   $('go-here').addEventListener('click', () => fromHere(dataReady, show));
   $('go-pick').addEventListener('click', () => pickOnMap(dataReady, show));
@@ -42,12 +49,13 @@ function updateAsk() {
   $('go-here').disabled = !ready;
   $('go-pick').disabled = !ready;
   $('disaster-note').textContent = state.disaster ? disasterNote(state.disaster) : t('ask.pickDisaster');
+  $('early-box').hidden = !allowsEarly(state.disaster);
 }
 
 // Precompute edge costs for the chosen pair while the person is still on this screen.
 function warm(dataReady) {
   if (!state.disaster) return;
-  const run = () => dataReady.then(({ graph }) => getCosts(graph, state.profile, state.disaster)).catch(() => {});
+  const run = () => dataReady.then(({ graph }) => getCosts(graph, state.profile, state.disaster, { ignoreHazard: earlyOn() })).catch(() => {});
   (window.requestIdleCallback || setTimeout)(run);
 }
 
@@ -99,10 +107,10 @@ export async function routeFrom(dataReady, show, lon, lat, accuracy) {
   const { graph, shelters } = await dataReady;
   await ensureMap(dataReady);
   const t0 = performance.now();
-  const res = findRoutes(graph, shelters, { lon, lat, profile: state.profile, disaster: state.disaster, k: 3 });
+  const res = findRoutes(graph, shelters, { lon, lat, profile: state.profile, disaster: state.disaster, k: 3, early: earlyOn() });
   const ms = performance.now() - t0;
   current = { res, idx: 0, lon, lat, accuracy, ms };
-  history.replaceState(null, '', `#route=${lon.toFixed(6)},${lat.toFixed(6)},${state.disaster},${state.profile}`);
+  history.replaceState(null, '', `#route=${lon.toFixed(6)},${lat.toFixed(6)},${state.disaster},${state.profile}${res.early ? ',early' : ''}`);
   render();
 }
 
@@ -125,12 +133,13 @@ function render() {
   L.marker(ll([r.shelter.lon, r.shelter.lat]), { icon: labelIcon(r.shelter.name), title: r.shelter.name }).addTo(layer);
   map.fitBounds(L.latLngBounds(r.coords.map(ll)).pad(0.15));
 
-  const warns = warningLines(r.warnings, state.profile);
+  const warns = warningLines(r.warnings, state.profile, { early: res.early });
   const steps = directions(r.coords);
   sheet.innerHTML = `
     <h2></h2>
     <p class="headline">${t('result.headline', { min: minutes(r.seconds), dist: metres(r.length) })}</p>
     <p class="fine">${t('result.fine', { disaster: disasterLabel(state.disaster), profile: profileLabel(state.profile), speed: prof.speed })}</p>
+    ${res.early ? `<p class="early-mode">${t('result.earlyMode')}</p>` : ''}
     ${warns.length ? `<ul class="warn">${warns.map(() => '<li></li>').join('')}</ul>` : `<p>${t('result.noWarnings')}</p>`}
     ${res.routes.length > 1 ? `<div class="row" role="group" aria-label="${t('result.candidates')}">${res.routes.map((x, i) =>
       `<button type="button" data-i="${i}" aria-pressed="${i === idx}">${t('result.candidateLabel', {
@@ -159,11 +168,13 @@ function bindAgain() {
   sheet.querySelector('[data-again="ask"]').addEventListener('click', () => { location.hash = '#ask'; });
 }
 
-/** Restore a route from a bookmarked link (#route=lon,lat,disaster,profile). */
+/** Restore a route from a bookmarked link (#route=lon,lat,disaster,profile[,early]). */
 export function restoreFromHash(dataReady, show) {
-  const m = location.hash.match(/^#route=([-\d.]+),([-\d.]+),(\w+),(\w+)$/);
+  const m = location.hash.match(/^#route=([-\d.]+),([-\d.]+),(\w+),(\w+)(,early)?$/);
   if (!m || !DISASTERS[m[3]] || !PROFILES[m[4]]) return false;
   state.disaster = m[3]; state.profile = m[4];
+  state.early = !!m[5]; // a shared link decides the mode; it is not saved as this person's choice
+  const box = document.getElementById('early'); if (box) box.checked = state.early;
   routeFrom(dataReady, show, +m[1], +m[2]);
   return true;
 }

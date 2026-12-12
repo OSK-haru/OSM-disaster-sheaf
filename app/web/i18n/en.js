@@ -31,6 +31,8 @@ export default {
   'ask.noGeo': 'This device cannot provide your location. Please pick a point on the map.',
   'ask.geoDenied': 'Location access is not permitted. Please pick a point on the map.',
   'ask.geoFailed': 'Could not get your location. Please pick a point on the map.',
+  'ask.early': 'Leaving before the water comes (shortest way, even through assumed flood areas)',
+  'ask.earlyHelp': 'Use this only while nothing is flooded yet. Destinations are still shelters designated for floods. If the rain is getting heavier or the river is rising, untick this so the route avoids the assumed flood areas.',
 
   'pick.banner': 'Tap the map to choose your starting point',
   'pick.cancel': 'Cancel',
@@ -39,6 +41,7 @@ export default {
 
   'result.headline': 'About <b>{min}</b> min on foot · {dist}',
   'result.fine': '{disaster} / {profile} — time estimated at a walking speed of {speed} m/s.',
+  'result.earlyMode': 'Early evacuation: this route does not avoid assumed flood areas. Get through them before the water rises.',
   'result.noWarnings': 'No sections along this route need particular care.',
   'result.candidates': 'Alternative evacuation sites',
   'result.recommended': 'Recommended',
@@ -149,6 +152,7 @@ export default {
   'depth.7': 'depth unknown',
 
   'warn.hazard': 'About {dist} runs through a {hazard}',
+  'warn.hazardEarly': 'About {dist} runs through a {hazard} (impassable once the water comes)',
   'warn.stairs': 'Stairs at {n} places',
   'warn.stairsWheelchair': 'Stairs at {n} places. No step-free route was found',
   'warn.slope': 'About {dist} on a steep slope (max {pct})',

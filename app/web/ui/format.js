@@ -19,11 +19,11 @@ export function hazardText(layer, cls) {
   return t('hazard.water', { layer: t(`layer.${layer}`), depth: t(`depth.${cls}`) });
 }
 
-/** Warnings for one route, most important first. */
-export function warningLines(w, profile) {
+/** Warnings for one route, most important first. `early`: hazard areas were not avoided. */
+export function warningLines(w, profile, { early = false } = {}) {
   const out = [];
   for (const [layer, h] of Object.entries(w.hazard)) {
-    out.push(t('warn.hazard', { hazard: hazardText(layer, h.maxClass), dist: metres(h.length) }));
+    out.push(t(early ? 'warn.hazardEarly' : 'warn.hazard', { hazard: hazardText(layer, h.maxClass), dist: metres(h.length) }));
   }
   if (w.stairs > 0) {
     out.push(t(profile === 'wheelchair' ? 'warn.stairsWheelchair' : 'warn.stairs', { n: w.stairs }));

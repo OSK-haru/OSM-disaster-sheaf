@@ -30,6 +30,8 @@ export default {
   'ask.noGeo': 'この端末では現在地を取得できません。地図で地点を選んでください。',
   'ask.geoDenied': '位置情報の利用が許可されていません。地図で地点を選んでください。',
   'ask.geoFailed': '現在地を取得できませんでした。地図で地点を選んでください。',
+  'ask.early': '水が来る前に出発する（浸水想定区域を避けずに最短で行く）',
+  'ask.earlyHelp': 'まだどこも浸水していないうちに出るときだけ使ってください。避難先は洪水に指定された避難所だけです。雨が強くなった、川の水位が上がってきたなど、浸水が近いときはチェックを外して浸水想定区域を避けてください。',
 
   'pick.banner': '地図をタップして出発地点を選んでください',
   'pick.cancel': 'やめる',
@@ -38,6 +40,7 @@ export default {
 
   'result.headline': '徒歩 約<b>{min}</b>分・{dist}',
   'result.fine': '{disaster}／{profile}　所要時間は歩く速さ毎秒{speed}mでの目安です。',
+  'result.earlyMode': '早めの避難：この経路は浸水想定区域を避けていません。水が出る前に通り抜けてください。',
   'result.noWarnings': '経路上で特に注意する区間は見つかりませんでした。',
   'result.candidates': '避難場所の候補',
   'result.recommended': 'おすすめ',
@@ -148,6 +151,7 @@ export default {
   'depth.7': '深さ不明',
 
   'warn.hazard': '{hazard}を約{dist}通ります',
+  'warn.hazardEarly': '{hazard}を約{dist}通ります（水が来たら通れません）',
   'warn.stairs': '階段が{n}か所あります',
   'warn.stairsWheelchair': '階段が{n}か所あります。通れる経路が見つかりませんでした',
   'warn.slope': '急な坂（最大{pct}）を約{dist}通ります',

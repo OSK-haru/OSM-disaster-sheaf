@@ -54,7 +54,12 @@ if ($('demo-banner').hidden) fail('demo banner hidden');
 $('start').click(); window.dispatchEvent(new window.HashChangeEvent('hashchange')); await sleep(20);
 if ($('ask').hidden) fail('ask not shown');
 if (!$('go-here').disabled && !window.localStorage.getItem('disaster')) fail('route buttons enabled before choosing a disaster');
+$('disaster-choices').querySelector('[data-key="flood"]').click();
+if ($('early-box').hidden) fail('early option not offered for floods');
+$('early').checked = true; $('early').dispatchEvent(new window.Event('change'));
+if (window.localStorage.getItem('early') !== '1') fail('early choice not saved');
 $('disaster-choices').querySelector('[data-key="tsunami"]').click();
+if (!$('early-box').hidden) fail('early option offered for tsunami');
 $('profile-choices').querySelector('[data-key="wheelchair"]').click();
 if ($('go-here').disabled) fail('route button still disabled');
 
@@ -68,8 +73,25 @@ await sleep(50);
 const sheet = $('sheet').textContent;
 if (!/約\d+分/.test(sheet)) fail('no route summary: ' + sheet.slice(0, 200));
 if (!window.location.hash.startsWith('#route=')) fail('route not bookmarkable');
+// The saved early choice must not leak into tsunami routing.
+if (window.location.hash.endsWith(',early') || $('sheet').querySelector('.early-mode')) fail('early mode applied to tsunami');
 console.log('evacuee OK:', $('sheet').querySelector('h2').textContent, '|', $('sheet').querySelector('.headline').textContent.trim());
 console.log('  warnings:', [...$('sheet').querySelectorAll('.warn li')].map((l) => l.textContent).join(' / ') || 'none');
+
+// A shared early-evacuation link restores the mode and says so on the result.
+{
+  const lon = w + (e - w) * 0.5, lat = s + (n - s) * 0.1; // early route crosses the flood area here
+  window.location.hash = `#route=${lon.toFixed(6)},${lat.toFixed(6)},flood,none,early`;
+  window.dispatchEvent(new window.HashChangeEvent('hashchange')); await sleep(80);
+  const em = $('sheet').querySelector('.early-mode');
+  if (!em || !em.textContent.includes('浸水想定区域を避けていません')) fail('early notice missing: ' + $('sheet').textContent.slice(0, 200));
+  if (!window.location.hash.endsWith(',early')) fail('early not kept in the link');
+  if (!$('early').checked) fail('checkbox not synced with the shared link');
+  const hz = [...$('sheet').querySelectorAll('.warn li')].map((l) => l.textContent).filter((x) => x.includes('浸水想定区域'));
+  if (hz.length === 0) fail("expected this early route to cross the flood area");
+  if (hz.some((x) => !x.includes('水が来たら通れません'))) fail('hazard warning not in early wording: ' + hz.join(' / '));
+  console.log('early OK:', $('sheet').querySelector('h2').textContent, '|', hz.join(' / ') || '(no flood area on this route)');
+}
 
 window.location.hash = '#admin'; window.dispatchEvent(new window.HashChangeEvent('hashchange')); await sleep(100);
 if ($('admin').hidden) fail('admin not shown');

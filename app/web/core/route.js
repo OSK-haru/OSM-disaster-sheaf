@@ -35,16 +35,25 @@ function workspace(g) {
   return ws;
 }
 
+/** Whether "leave before the water comes" routing is offered for this disaster. */
+export const allowsEarly = (disasterId) => !!DISASTERS[disasterId]?.early;
+
 /**
  * Find up to k routes to distinct shelters, best first.
- * @returns {{snap, routes: Array}|{error: string}}
+ *
+ * `early`: the person leaves before the hazard materialises, so hazard areas are not avoided.
+ * Destinations are still only shelters designated for this disaster, the mobility penalties
+ * still apply, and the warnings still report how far the route runs through the hazard area.
+ * Ignored for disasters that do not allow it (see DISASTERS[..].early).
+ * @returns {{snap, early: boolean, routes: Array}|{error: string}}
  */
-export function findRoutes(g, shelters, { lon, lat, profile, disaster, k = 3, maxSnap = 800 }) {
+export function findRoutes(g, shelters, { lon, lat, profile, disaster, k = 3, maxSnap = 800, early = false }) {
+  early = early && allowsEarly(disaster);
   const snap = snapToEdge(g, lon, lat, maxSnap);
-  if (!snap) return { error: 'off_network' };
+  if (!snap) return { error: 'off_network', early };
   const targets = shelterTargets(g, shelters, disaster);
-  if (targets.size === 0) return { error: 'no_shelters' };
-  const cost = getCosts(g, profile, disaster);
+  if (targets.size === 0) return { error: 'no_shelters', early };
+  const cost = getCosts(g, profile, disaster, { ignoreHazard: early });
   const ws = workspace(g);
   const { dist, pred, seen, done, heap } = ws;
   const ep = ws.epoch;
@@ -80,9 +89,9 @@ export function findRoutes(g, shelters, { lon, lat, profile, disaster, k = 3, ma
       relax(m, d + cost[e], e);
     }
   }
-  if (found.length === 0) return { snap, error: 'unreachable' };
+  if (found.length === 0) return { snap, early, error: 'unreachable' };
   const routes = found.slice(0, k).map((f) => buildRoute(g, shelters, snap, f, pred, profile, disaster));
-  return { snap, routes };
+  return { snap, early, routes };
 }
 
 function buildRoute(g, shelters, snap, f, pred, profile, disaster) {

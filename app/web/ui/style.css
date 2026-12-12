@@ -34,6 +34,11 @@ legend { font-size: 22px; font-weight: 700; margin-bottom: 10px; }
 .choice { min-height: 56px; border: 2px solid var(--fg); background: var(--bg); border-radius: 10px; font-size: 18px; padding: 8px; }
 .choice[aria-pressed="true"] { background: var(--fg); color: var(--bg); font-weight: 700; }
 .note { color: var(--muted); font-size: 14px; margin: 8px 0 0; min-height: 1.2em; }
+.early { margin-top: 12px; }
+.early label { display: flex; gap: 12px; align-items: flex-start; border: 2px solid var(--fg); border-radius: 10px;
+  padding: 12px; font-size: 17px; cursor: pointer; }
+.early input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--fg); }
+.early-mode { border: 2px solid var(--fg); padding: 6px 10px; font-weight: 700; }
 .actions { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 8px; }
 .actions .big { min-height: 80px; font-size: 28px; }
 .outline { border: 2px solid var(--fg); background: var(--bg); border-radius: 10px; padding: 12px 16px; font-size: 17px; width: min(86vw, 440px); }

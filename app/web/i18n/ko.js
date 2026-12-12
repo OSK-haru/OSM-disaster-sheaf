@@ -31,6 +31,8 @@ export default {
   'ask.noGeo': '이 기기에서는 현재 위치를 가져올 수 없습니다. 지도에서 지점을 선택해 주세요.',
   'ask.geoDenied': '위치 정보 사용이 허용되지 않았습니다. 지도에서 지점을 선택해 주세요.',
   'ask.geoFailed': '현재 위치를 가져올 수 없었습니다. 지도에서 지점을 선택해 주세요.',
+  'ask.early': '물이 오기 전에 출발 (침수 예상 구역을 피하지 않고 최단 경로로)',
+  'ask.earlyHelp': '아직 아무 곳도 침수되지 않았을 때만 사용하십시오. 대피처는 홍수용으로 지정된 대피 장소로만 한정됩니다. 비가 강해지거나 하천 수위가 올라가는 등 침수가 임박했을 때는 체크를 해제하여 침수 예상 구역을 피하십시오.',
 
   'pick.banner': '지도를 눌러 출발 지점을 선택해 주세요',
   'pick.cancel': '취소',
@@ -39,6 +41,7 @@ export default {
 
   'result.headline': '도보 약 <b>{min}</b>분 · {dist}',
   'result.fine': '{disaster} / {profile}　소요 시간은 초속 {speed}m의 보행 속도를 기준으로 한 추정입니다.',
+  'result.earlyMode': '조기 대피: 이 경로는 침수 예상 구역을 피하지 않습니다. 물이 차오르기 전에 통과하십시오.',
   'result.noWarnings': '이 경로에서 특별히 주의할 구간은 발견되지 않았습니다.',
   'result.candidates': '다른 대피장소 후보',
   'result.recommended': '추천',
@@ -149,6 +152,7 @@ export default {
   'depth.7': '깊이 불명',
 
   'warn.hazard': '{hazard}을 약 {dist} 지나갑니다',
+  'warn.hazardEarly': '{hazard}을 약 {dist} 지나갑니다 (물이 오면 통행할 수 없습니다)',
   'warn.stairs': '계단이 {n}곳 있습니다',
   'warn.stairsWheelchair': '계단이 {n}곳 있습니다. 통행 가능한 경로를 찾지 못했습니다',
   'warn.slope': '급한 경사 (최대 {pct})를 약 {dist} 지나갑니다',

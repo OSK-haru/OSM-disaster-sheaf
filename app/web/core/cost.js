@@ -18,8 +18,12 @@ function hazardMultiplier(g, e, disaster, profile) {
   return { m, worst };
 }
 
-/** Break an edge's cost into factors. Used for explanations; the hot loop uses edgeCosts(). */
-export function edgeCostDetail(g, e, profileId, disasterId) {
+/**
+ * Break an edge's cost into factors. Used for explanations; the hot loop uses edgeCosts().
+ * With `ignoreHazard` the hazard factor is still reported in `parts` (so warnings can say how
+ * far a route runs through a hazard area) but is not applied to the cost.
+ */
+export function edgeCostDetail(g, e, profileId, disasterId, { ignoreHazard = false } = {}) {
   const p = PROFILES[profileId];
   const d = DISASTERS[disasterId];
   const f = g.flags[e];
@@ -38,27 +42,30 @@ export function edgeCostDetail(g, e, profileId, disasterId) {
   if (f & FLAG.NARROW) apply('narrow', p.narrow);
   if ((f & FLAG.WHEELCHAIR_NO) && !(f & FLAG.WHEELCHAIR_YES)) apply('wheelchair_no', p.wheelchairNo);
   const hz = hazardMultiplier(g, e, d, p);
-  if (hz.m !== 1) { mult *= hz.m; parts.push({ key: 'hazard', m: hz.m, ...hz.worst }); }
+  if (hz.m !== 1) {
+    if (!ignoreHazard) mult *= hz.m;
+    parts.push({ key: 'hazard', m: hz.m, ...hz.worst, ignored: ignoreHazard });
+  }
   let add = 0;
   if (f & FLAG.CROSSING_UNSIGNALED) { add += p.crossingUnsignaled; if (p.crossingUnsignaled) parts.push({ key: 'crossing', add: p.crossingUnsignaled }); }
   return { len, grade, cost: len * mult + add, mult, add, parts };
 }
 
 /** Cost of every edge for (profile, disaster) as a Float64Array. */
-export function edgeCosts(g, profileId, disasterId) {
+export function edgeCosts(g, profileId, disasterId, opts = {}) {
   const out = new Float64Array(g.E);
-  for (let e = 0; e < g.E; e++) out[e] = edgeCostDetail(g, e, profileId, disasterId).cost;
+  for (let e = 0; e < g.E; e++) out[e] = edgeCostDetail(g, e, profileId, disasterId, opts).cost;
   return out;
 }
 
 const cache = new Map();
-/** Memoised edgeCosts; costs for one graph and one (profile, disaster) pair are computed once. */
-export function getCosts(g, profileId, disasterId) {
-  const key = `${profileId}|${disasterId}`;
+/** Memoised edgeCosts; costs for one graph and one (profile, disaster, mode) are computed once. */
+export function getCosts(g, profileId, disasterId, { ignoreHazard = false } = {}) {
+  const key = `${profileId}|${disasterId}${ignoreHazard ? '|nohz' : ''}`;
   let byGraph = cache.get(g);
   if (!byGraph) cache.set(g, (byGraph = new Map()));
   let c = byGraph.get(key);
-  if (!c) byGraph.set(key, (c = edgeCosts(g, profileId, disasterId)));
+  if (!c) byGraph.set(key, (c = edgeCosts(g, profileId, disasterId, { ignoreHazard })));
   return c;
 }
 

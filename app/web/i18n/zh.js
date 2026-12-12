@@ -31,6 +31,8 @@ export default {
   'ask.noGeo': '此设备无法获取当前位置。请在地图上选择地点。',
   'ask.geoDenied': '未允许使用位置信息。请在地图上选择地点。',
   'ask.geoFailed': '无法获取当前位置。请在地图上选择地点。',
+  'ask.early': '在水来之前出发（不避开浸水预想区域，走最短路线）',
+  'ask.earlyHelp': '仅在尚未发生任何浸水时使用。避难目的地仍然只限于指定用于洪水的避难场所。如果雨势增强或河川水位上涨，浸水即将发生，请取消勾选，以避开浸水预想区域。',
 
   'pick.banner': '请点击地图选择出发地点',
   'pick.cancel': '取消',
@@ -39,6 +41,7 @@ export default {
 
   'result.headline': '步行约 <b>{min}</b> 分钟 · {dist}',
   'result.fine': '{disaster}／{profile}　所需时间以每秒 {speed} 米的步行速度估算。',
+  'result.earlyMode': '提前避难：此路线没有避开浸水预想区域。请在水涨起来之前通过。',
   'result.noWarnings': '此路线上未发现需要特别注意的路段。',
   'result.candidates': '其他避难场所',
   'result.recommended': '推荐',
@@ -149,6 +152,7 @@ export default {
   'depth.7': '深度不明',
 
   'warn.hazard': '约 {dist} 的路段经过{hazard}',
+  'warn.hazardEarly': '约 {dist} 的路段经过{hazard}（水来之后无法通行）',
   'warn.stairs': '有 {n} 处楼梯',
   'warn.stairsWheelchair': '有 {n} 处楼梯。未能找到可通行的路线',
   'warn.slope': '约 {dist} 的路段为陡坡（最大 {pct}）',
