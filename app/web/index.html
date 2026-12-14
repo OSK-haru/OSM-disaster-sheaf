@@ -87,6 +87,35 @@
 </section>
 
 <script src="vendor/leaflet/leaflet.js"></script>
+<script>
+// 起動の確認。app.js（ES モジュール）がどれか1つでも読み込めないと、画面は
+// 「データを読み込んでいます」のまま何も起きない。原因が画面でわかるように、
+// 起動前のエラーを拾い、一定時間たっても起動しなければ理由と再読み込みの案内を出す。
+(function () {
+  var firstError = '';
+  function note(msg) { if (!firstError && msg) firstError = String(msg); }
+  window.addEventListener('error', function (e) {
+    note(e.message || (e.target && e.target.src ? 'load failed: ' + e.target.src : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    note(e.reason && (e.reason.message || e.reason));
+  });
+  function check(final) {
+    if (window.__evacStarted) return;
+    if (!firstError && !final) return;
+    var el = document.getElementById('data-status');
+    if (!el) return;
+    el.textContent = 'アプリを起動できませんでした / The app could not start' + (firstError ? '（' + firstError + '）' : '');
+    var a = document.createElement('a');
+    a.href = location.pathname + location.search;
+    a.textContent = '再読み込み / Reload';
+    el.appendChild(document.createElement('br'));
+    el.appendChild(a);
+  }
+  window.addEventListener('load', function () { setTimeout(function () { check(false); }, 1500); });
+  setTimeout(function () { check(true); }, 20000);
+})();
+</script>
 <script type="module" src="ui/app.js"></script>
 </body>
 </html>
