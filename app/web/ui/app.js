@@ -7,6 +7,9 @@ import { loadData, DEMO } from './data.js';
 import { initAsk, restoreFromHash } from './evacuee.js';
 import { initAdmin, resize as resizeAdmin } from './admin.js';
 
+// index.html の起動確認に、モジュールが全部読み込めて動き出したことを知らせる。
+window.__evacStarted = true;
+
 const SCREENS = ['home', 'ask', 'result', 'admin'];
 const $ = (id) => document.getElementById(id);
 
@@ -88,5 +91,6 @@ dataReady.then(({ meta, shelters }) => {
 route();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // sw.js 自体は HTTP キャッシュを使わずに確認させ、修正がすぐ全端末に届くようにする。
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }

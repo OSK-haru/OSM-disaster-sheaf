@@ -8,12 +8,20 @@
 //                       キャッシュ優先で再取得しない（2.4MBを毎回ダウンロードしない）。
 //                       新しい版を入れたら古い版は捨てる。
 //   3. それ以外の自分のファイル（HTML/JS/CSS）
-//                       キャッシュ優先で即表示し、裏で取り直して次回に反映（stale-while-revalidate）。
+//                       ネットワーク優先、つながらなければキャッシュ。以前はキャッシュ優先
+//                       （stale-while-revalidate）だったが、ファイルごとに裏で更新されるため、
+//                       古い app.js と新しい evacuee.js のように版の混ざった組み合わせになることがあり、
+//                       そうなるとモジュールが読み込めず画面が「データを読み込んでいます」のまま止まった。
+//                       HTTP キャッシュ（GitHub Pages は10分）が効くので、オンラインでも遅くはならない。
 //   4. 国土地理院の地図タイル
 //                       キャッシュ優先。上限を超えたら古いものから捨てる。
 //
 // 2 のおかげでデータ更新時にユーザーが手動で再読み込みする必要がなく、
 // 3 のおかげでアプリ本体の更新もキャッシュ名の変更なしに届く。
+//
+// キャッシュは速くするためだけのもの。端末によっては Cache Storage が使えない・容量が足りない
+// （プライベートブラウズ、ストレージの制限など）ので、キャッシュの読み書きで失敗しても
+// 通信そのものは失敗させず、普通にネットワークから返す。
 const APP_CACHE = 'evac-app';
 const TILE_CACHE = 'evac-tiles';
 const MAX_TILES = 1500;
@@ -30,12 +38,12 @@ const SHELL = [
 ];
 
 const VERSIONED = /\/data(-demo)?\/(graph\.bin|shelters\.json)$/;
-const META = /\/data(-demo)?\/graph\.meta\.json$/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(APP_CACHE)
       .then((c) => Promise.allSettled(SHELL.map((f) => c.add(f))))
+      .catch(() => {}) // 先読みできない端末でも、ネットワークだけで動かす
       .then(() => self.skipWaiting()),
   );
 });
@@ -44,6 +52,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
       .then((ks) => Promise.all(ks.filter((k) => k !== APP_CACHE && k !== TILE_CACHE).map((k) => caches.delete(k))))
+      .catch(() => {})
       .then(() => self.clients.claim()),
   );
 });
@@ -52,37 +61,52 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
 
-  if (url.hostname === 'cyberjapandata.gsi.go.jp') return e.respondWith(tile(e.request));
+  if (url.hostname === 'cyberjapandata.gsi.go.jp') return e.respondWith(safe(e, tile));
   if (url.origin !== location.origin) return;
-  if (META.test(url.pathname)) return e.respondWith(networkFirst(e.request));
-  if (VERSIONED.test(url.pathname)) return e.respondWith(immutable(e.request, url));
-  e.respondWith(staleWhileRevalidate(e.request));
+  if (VERSIONED.test(url.pathname)) return e.respondWith(safe(e, immutable));
+  // graph.meta.json もアプリ本体と同じくネットワーク優先
+  e.respondWith(safe(e, networkFirst));
 });
 
-/** 小さく、常に新しくあってほしいもの（graph.meta.json）。 */
-async function networkFirst(req) {
-  const c = await caches.open(APP_CACHE);
+/** キャッシュ側の失敗（容量不足・使えない端末）で通信まで失敗させない。 */
+async function safe(e, strategy) {
   try {
-    const res = await fetch(req);
-    if (res.ok) c.put(req, res.clone());
-    return res;
+    return await strategy(e.request, e);
   } catch {
-    const hit = await c.match(req, { ignoreSearch: true });
-    if (hit) return hit;
-    throw new Error('オフラインで、保存されたデータもありません');
+    return fetch(e.request);
   }
 }
 
+/** キャッシュへの書き込み。失敗しても応答には影響させない。 */
+function save(e, cacheName, req, res, after) {
+  const job = caches.open(cacheName)
+    .then((c) => c.put(req, res).then(() => after && after(c)))
+    .catch(() => {});
+  e.waitUntil(job);
+}
+
+/** アプリ本体と graph.meta.json。つながればネットワーク、だめならキャッシュ。 */
+async function networkFirst(req, e) {
+  let res;
+  try {
+    res = await fetch(req);
+  } catch (err) {
+    const hit = await caches.match(req, { ignoreSearch: true }).catch(() => undefined);
+    if (hit) return hit;
+    throw err;
+  }
+  if (res.ok) save(e, APP_CACHE, req, res.clone());
+  return res;
+}
+
 /** 版付きの大きいデータ。一度入れたら取り直さず、古い版を捨てる。 */
-async function immutable(req, url) {
-  const c = await caches.open(APP_CACHE);
-  const hit = await c.match(req); // ignoreSearch は使わない（?v= で区別したいため）
+async function immutable(req, e) {
+  // ignoreSearch は使わない（?v= で区別したいため）
+  const hit = await caches.match(req).catch(() => undefined);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) {
-    await c.put(req, res.clone());
-    await dropOtherVersions(c, url);
-  }
+  // 2.4MB の書き込みを待たずに返す
+  if (res.ok) save(e, APP_CACHE, req, res.clone(), (c) => dropOtherVersions(c, new URL(req.url)));
   return res;
 }
 
@@ -94,23 +118,11 @@ async function dropOtherVersions(c, keep) {
   }
 }
 
-/** アプリ本体。すぐ出して裏で更新する。 */
-async function staleWhileRevalidate(req) {
-  const c = await caches.open(APP_CACHE);
-  const hit = await c.match(req, { ignoreSearch: true });
-  const net = fetch(req).then((res) => {
-    if (res.ok) c.put(req, res.clone());
-    return res;
-  }).catch(() => hit);
-  return hit || net;
-}
-
-async function tile(req) {
-  const c = await caches.open(TILE_CACHE);
-  const hit = await c.match(req);
+async function tile(req, e) {
+  const hit = await caches.match(req).catch(() => undefined);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) { c.put(req, res.clone()); trim(c); }
+  if (res.ok) save(e, TILE_CACHE, req, res.clone(), trim);
   return res;
 }
 

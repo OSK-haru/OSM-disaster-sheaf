@@ -7,7 +7,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "serve": "python3 -m http.server 8080 --directory web",
-    "test:ui": "node test/ui-smoke.mjs"
+    "test:ui": "node test/ui-smoke.mjs && node test/ui-storage-blocked.mjs"
   },
   "license": "MIT",
   "devDependencies": {

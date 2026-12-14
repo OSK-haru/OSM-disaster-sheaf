@@ -8,24 +8,33 @@ import { minutes, metres, warningLines, profileLabel, disasterLabel, disasterNot
 import { t } from '../i18n/index.js';
 
 const $ = (id) => document.getElementById(id);
+
+// 選んだ条件の保存。ブラウザの設定（Cookie・サイトデータをブロック、一部のアプリ内ブラウザなど）で
+// localStorage に触っただけで例外になる端末がある。ここで例外が出るとモジュール全体が読み込めず、
+// 画面が「データを読み込んでいます」のまま止まるので、保存できなくても動くようにする。
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* 保存できなくても続ける */ } },
+};
+
 const state = {
-  disaster: localStorage.getItem('disaster') || null,
-  profile: localStorage.getItem('profile') || 'none',
-  early: localStorage.getItem('early') === '1', // leave before the water comes (flood only)
+  disaster: store.get('disaster') || null,
+  profile: store.get('profile') || 'none',
+  early: store.get('early') === '1', // leave before the water comes (flood only)
 };
 // The early option only counts for disasters that offer it.
 const earlyOn = () => state.early && allowsEarly(state.disaster);
 
 export function initAsk(dataReady, show) {
   renderChoices($('disaster-choices'), DISASTERS, () => state.disaster, (k) => {
-    state.disaster = k; localStorage.setItem('disaster', k); warm(dataReady); updateAsk();
+    state.disaster = k; store.set('disaster', k); warm(dataReady); updateAsk();
   }, disasterLabel);
   renderChoices($('profile-choices'), PROFILES, () => state.profile, (k) => {
-    state.profile = k; localStorage.setItem('profile', k); warm(dataReady); updateAsk();
+    state.profile = k; store.set('profile', k); warm(dataReady); updateAsk();
   }, profileLabel);
   $('early').checked = state.early;
   $('early').addEventListener('change', (e) => {
-    state.early = e.target.checked; localStorage.setItem('early', state.early ? '1' : '0'); warm(dataReady);
+    state.early = e.target.checked; store.set('early', state.early ? '1' : '0'); warm(dataReady);
   });
   updateAsk();
   $('go-here').addEventListener('click', () => fromHere(dataReady, show));
@@ -56,7 +65,7 @@ function updateAsk() {
 function warm(dataReady) {
   if (!state.disaster) return;
   const run = () => dataReady.then(({ graph }) => getCosts(graph, state.profile, state.disaster, { ignoreHazard: earlyOn() })).catch(() => {});
-  (window.requestIdleCallback || setTimeout)(run);
+  if (window.requestIdleCallback) window.requestIdleCallback(run); else setTimeout(run, 0);
 }
 
 function fromHere(dataReady, show) {
